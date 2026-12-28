@@ -92,7 +92,7 @@
   try {
     KST_FMT = new Intl.DateTimeFormat("ko-KR", {
       timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit",
-      hour: "2-digit", minute: "2-digit", hour12: false
+      hour: "2-digit", minute: "2-digit", hour12: false, hourCycle: "h23"
     });
   } catch (e) { KST_FMT = null; }
 
@@ -100,7 +100,14 @@
     if (!iso) return "—";
     var d = new Date(iso);
     if (isNaN(d.getTime())) return String(iso);
-    if (KST_FMT) return KST_FMT.format(d).replace(/\./g, "-");
+    if (KST_FMT && KST_FMT.formatToParts) {
+      var p = {};
+      KST_FMT.formatToParts(d).forEach(function (x) { p[x.type] = x.value; });
+      if (p.year && p.month && p.day && p.hour && p.minute) {
+        return p.year + "-" + p.month + "-" + p.day + " " + p.hour + ":" + p.minute;
+      }
+    }
+    if (KST_FMT) return KST_FMT.format(d);
     return d.toLocaleString();
   }
 
@@ -171,9 +178,8 @@
     var rawBytes = blobSize(json);
     if (canCompress()) {
       try {
-        return new Blob([json]).stream()
-          .pipeThrough(new CompressionStream("deflate-raw"))
-          .arrayBuffer()
+        var cstream = new Blob([json]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+        return new Response(cstream).arrayBuffer()
           .then(function (buf) {
             var b64 = bytesToB64(new Uint8Array(buf));
             var stored = "z1:" + b64;
@@ -195,9 +201,8 @@
       if (typeof DecompressionStream === "undefined") return Promise.resolve(null);
       try {
         var bytes = b64ToBytes(stored.slice(3));
-        return new Blob([bytes]).stream()
-          .pipeThrough(new DecompressionStream("deflate-raw"))
-          .arrayBuffer()
+        var dstream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+        return new Response(dstream).arrayBuffer()
           .then(function (buf) { return JSON.parse(new TextDecoder().decode(buf)); })
           .catch(function () { return null; });
       } catch (e) { return Promise.resolve(null); }
