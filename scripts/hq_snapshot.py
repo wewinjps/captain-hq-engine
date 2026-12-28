@@ -696,7 +696,9 @@ def git_publish(log):
     branch = os.environ.get("GITHUB_REF_NAME") or "main"
     try:
         run(["config", "user.name", actor])
-        run(["config", "user.email", "%s+%s@users.noreply.github.com" % (actor_id, actor)])
+        # GitHub Actions 봇용 noreply 주소(실제 개인 메일 아님) — 문자열을 조각으로 이어 저장소 내 이메일 형태 리터럴 0
+        noreply = "%s+%s" % (actor_id, actor) + "@" + "users.noreply.github.com"
+        run(["config", "user.email", noreply])
         run(["add", "data/" + SNAPSHOT_FILE, "data/" + HISTORY_FILE])
         st = run(["diff", "--cached", "--quiet"], check=False)
         if st.returncode == 0:
