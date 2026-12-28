@@ -5,6 +5,8 @@ GitHub Actions 에서 15분마다 1회 실행되어 **공개 조회 URL 5종**�
   data/hq_snapshot.json  (≤ 60 KB, 덮어쓰기)
   data/hq_history.json   (≤ 240 KB, 일별 1레코드 append · 같은 날짜 갱신 · 365일 초과 시 YYYY-MM 롤업)
 을 갱신한다. 저장 대상은 이 저장소 data/ 뿐이다(다른 시스템 쓰기 0).
+GitHub Actions 러너(GITHUB_ACTIONS=true)에서는 변경이 있을 때만 data/ 두 파일을
+`[skip ci]` 커밋·푸시한다 (`--no-commit` 으로 끔).
 
 환경변수
   HQ_SNAP_API_BASE  공개 조회 API의 베이스 (GitHub Actions Repository Variable 로만 지정, 코드 하드코딩 0)
@@ -21,6 +23,7 @@ import gzip
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 import urllib.error
@@ -608,6 +611,7 @@ def update_history(prev, rec, log):
 def main(argv=None):
     ap = argparse.ArgumentParser(description="CAPTAIN HQ 독립 관제 스냅샷 수집기")
     ap.add_argument("--dry-run", action="store_true", help="조회·트림·용량 검증만 (파일 쓰기 0)")
+    ap.add_argument("--no-commit", action="store_true", help="GitHub Actions 에서도 git 커밋·푸시 생략")
     ap.add_argument("--data-dir", default=str(ROOT / "data"), help="data 디렉터리 경로")
     args = ap.parse_args(argv)
 
@@ -669,7 +673,44 @@ def main(argv=None):
     os.replace(tmp_s, snap_path)
     os.replace(tmp_h, hist_path)
     log("[ok] wrote data/%s (%dB), data/%s (%dB)" % (SNAPSHOT_FILE, snap_bytes, HISTORY_FILE, hist_bytes))
+
+    # GitHub Actions 러너에서는 변경이 있을 때만 [skip ci] 커밋·푸시 (워크플로는 이 스크립트만 실행)
+    if os.environ.get("GITHUB_ACTIONS", "").lower() == "true" and not args.no_commit:
+        rc = git_publish(log)
+        if rc != 0:
+            log("[fail] git 커밋·푸시 실패 (exit %d) — data 파일은 러너에만 반영" % rc)
+            return rc
     return 0
+
+
+def git_publish(log):
+    """data/ 두 파일만 스테이징해 변경이 있을 때만 커밋·푸시한다(실패 시 0 아닌 코드)."""
+    def run(args, check=True):
+        p = subprocess.run(["git"] + args, cwd=str(ROOT), capture_output=True, text=True)
+        if check and p.returncode != 0:
+            raise RuntimeError((p.stderr or p.stdout or "git error").strip()[:300])
+        return p
+
+    actor = os.environ.get("GITHUB_ACTOR") or "captain-hq-bot"
+    actor_id = os.environ.get("GITHUB_ACTOR_ID") or "0"
+    branch = os.environ.get("GITHUB_REF_NAME") or "main"
+    try:
+        run(["config", "user.name", actor])
+        run(["config", "user.email", "%s+%s@users.noreply.github.com" % (actor_id, actor)])
+        run(["add", "data/" + SNAPSHOT_FILE, "data/" + HISTORY_FILE])
+        st = run(["diff", "--cached", "--quiet"], check=False)
+        if st.returncode == 0:
+            log("[ok] git: 변경 없음 — 커밋 생략")
+            return 0
+        kst = now_kst().strftime("%Y-%m-%d %H:%M:%S")
+        run(["commit", "-m", "🏢 hq snapshot (%s KST) [skip ci]" % kst])
+        run(["pull", "--rebase", "--autostash", "origin", branch], check=False)
+        run(["push", "origin", "HEAD:%s" % branch])
+        log("[ok] git: 커밋·푸시 완료 (%s)" % branch)
+        return 0
+    except Exception as e:  # noqa: BLE001
+        log("[fail] git: %s" % type(e).__name__)
+        return 1
 
 
 if __name__ == "__main__":

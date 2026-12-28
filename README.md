@@ -19,7 +19,7 @@
 ```
 captain-hq-engine/
 ├─ .github/workflows/hq-snapshot.yml   # cron "*/15 * * * *" + workflow_dispatch · contents: write · concurrency
-├─ scripts/hq_snapshot.py              # 표준 라이브러리(urllib)만 · --dry-run · 365일 YYYY-MM 롤업 · 300KB 캡 거부
+├─ scripts/hq_snapshot.py              # 표준 라이브러리(urllib)만 · --dry-run · 365일 YYYY-MM 롤업 · 300KB 캡 거부 · Actions 에서 변경 시 [skip ci] 자동 커밋·푸시
 ├─ data/
 │   ├─ hq_snapshot.json                # 최신 스냅샷 (덮어쓰기 · ≤ 60KB)
 │   └─ hq_history.json                 # 일별 1레코드 append (같은 날짜 갱신 · ≤ 240KB · 365일 초과 시 월별 롤업)
@@ -58,9 +58,12 @@ gh variable set HQ_SNAP_API_BASE -R wewinjps/captain-hq-engine -b "<공개 조�
 ```bash
 python3 scripts/hq_snapshot.py --dry-run   # 조회·트림·용량 검증만 (파일 쓰기 0)
 python3 scripts/hq_snapshot.py             # data/hq_snapshot.json · data/hq_history.json 갱신
+python3 scripts/hq_snapshot.py --no-commit  # GitHub Actions 에서도 git 커밋·푸시 생략
 ```
 
 - 표준 라이브러리만 사용(`urllib` + `gzip`) — pip install 0건. GitHub Actions 는 Python 3.11.
+- GitHub Actions 러너(`GITHUB_ACTIONS=true`)에서는 파일을 쓴 뒤 `data/` 두 파일만 스테이징해 **변경이 있을 때만** `🏢 hq snapshot (KST) [skip ci]` 커밋 → `pull --rebase --autostash` → 푸시한다. 변경이 없으면 커밋을 생략한다. (워크플로는 `python3 scripts/hq_snapshot.py` 한 줄만 실행 — 커밋 스텝 없음)
+- Actions 로그에는 경로·상태코드·바이트 수·`[ok]/[fail]` 만 찍는다. 베이스 URL·토큰·비밀값은 출력하지 않는다.
 - 재시도 2회 · 타임아웃 30~40초 · 에코 10호는 ThreadPool 10 병렬(Cloudflare 직결).
 - **실패 시 직전 스냅샷 보존**: 소스별로 실패하면 이전 파일의 해당 섹션을 그대로 두고 `stale: true` + `stale_sources: [...]` 로 표시한다.
   모든 소스가 실패하면 파일을 덮어쓰지 않고 종료코드 1로 끝난다.
