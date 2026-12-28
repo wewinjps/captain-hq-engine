@@ -893,27 +893,30 @@
       var j = null;
       try { j = JSON.parse(String(rd.result)); } catch (e) { j = null; }
       if (!j || typeof j !== "object") { toast("복원 실패 — 올바른 백업 JSON 이 아닙니다"); return; }
+      var hasSnap = !!(j.snapshot && typeof j.snapshot === "object" && j.snapshot.schema);
+      var hasHist = !!(j.history && typeof j.history === "object" && Array.isArray(j.history.days));
+      var hasSet = !!(j.settings && typeof j.settings === "object");
+      if (!hasSnap && !hasHist && !hasSet) { toast("복원 실패 — 복원할 항목이 없습니다"); return; }
       var chain = Promise.resolve();
       var did = [];
-      if (j.snapshot && typeof j.snapshot === "object" && j.snapshot.schema) {
+      if (hasSnap) {
         state.snap = j.snapshot;
         chain = chain.then(function () { return saveSnapshot(j.snapshot).then(function () { did.push("스냅샷"); }); });
       }
-      if (j.history && typeof j.history === "object" && Array.isArray(j.history.days)) {
+      if (hasHist) {
         state.hist = j.history;
         chain = chain.then(function () {
           return lsSet(LS.hist, j.history).then(function (r) { state.cacheInfo.history = r; did.push("이력"); });
         });
       }
-      if (j.settings && typeof j.settings === "object") {
+      if (hasSet) {
         state.settings = { sort: SORT_LABEL[j.settings.sort] ? j.settings.sort : "no" };
         chain = chain.then(function () { return lsSet(LS.set, state.settings).then(function () { did.push("설정"); }); });
       }
-      if (!did.length) { toast("복원 실패 — 복원할 항목이 없습니다"); return; }
       chain.then(function () {
         renderAll();
         toast("복원 완료: " + did.join(" · "));
-      });
+      }).catch(function () { toast("복원 실패 — 저장 중 오류"); });
     };
     rd.onerror = function () { toast("복원 실패 — 파일을 읽지 못했습니다"); };
     rd.readAsText(file);
