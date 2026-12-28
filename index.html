@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="robots" content="noindex, nofollow">
+<title>🏢 CAPTAIN HQ — 독립 관제</title>
+<link rel="stylesheet" href="./home.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>🏢 CAPTAIN HQ <small>독립 관제 · 0원 스냅샷</small></h1>
+    <p class="sub">15분 스냅샷 · 자기 <code>data/*.json</code> 만 읽음 · 쓰기·승인은 기존 관제 화면에서</p>
+  </div>
+  <div class="status">
+    <span id="badge" class="badge off">불러오는 중</span>
+    <span id="updated" class="muted small">—</span>
+    <button id="btnRefresh" class="btn" type="button">↻ 새로고침</button>
+    <a class="btn link" href="https://wewinjps.github.io/captain-command/hq.html" target="_blank" rel="noopener">관리 작업은 기존 관제 화면에서 ↗</a>
+  </div>
+</header>
+
+<main>
+  <section id="banners" aria-label="알림"></section>
+
+  <section id="kpi" class="kpi-grid" aria-label="핵심 지표"></section>
+
+  <section class="panel" id="sec-revenue">
+    <h2>💵 Revenue OS <span id="revAt" class="muted small"></span></h2>
+    <div id="revSummary" class="chip-wrap"></div>
+    <div id="revChannels" class="table-wrap"></div>
+    <div id="revTop" class="table-wrap"></div>
+  </section>
+
+  <section class="panel" id="sec-centers">
+    <div class="panel-head">
+      <h2>🏭 10센터 KPI <span id="centersMeta" class="muted small"></span></h2>
+      <button id="btnSort" class="btn small" type="button">정렬: 번호순</button>
+    </div>
+    <div id="centers" class="centers-grid"></div>
+  </section>
+
+  <section class="panel" id="sec-inbox">
+    <h2>📥 승인 대기 <span id="inboxCount" class="muted small"></span></h2>
+    <div id="inbox" class="list"></div>
+  </section>
+
+  <section class="panel" id="sec-echo">
+    <h2>🌊 에코 1~10호 live <span id="echoSummary" class="muted small"></span></h2>
+    <div id="echoes" class="echo-grid"></div>
+    <h3>함대 요약</h3>
+    <div id="fleetSummary" class="chip-wrap"></div>
+  </section>
+
+  <section class="panel" id="sec-boards">
+    <h2>📋 보드 요약</h2>
+    <div class="two-col">
+      <div>
+        <h3>함대 보드 <span id="fleetBoardAt" class="muted small"></span></h3>
+        <div id="fleetBoard" class="table-wrap"></div>
+      </div>
+      <div>
+        <h3>쿠팡 v2 보드 <span id="coupangAt" class="muted small"></span></h3>
+        <div id="coupangSummary" class="chip-wrap"></div>
+        <div id="coupangBoard" class="table-wrap"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="sec-history">
+    <h2>📈 일별 이력 추이 <span id="histMeta" class="muted small"></span></h2>
+    <div id="histCharts" class="charts"></div>
+    <div id="histTable" class="table-wrap"></div>
+  </section>
+</main>
+
+<footer>
+  <section class="panel" id="sec-cache">
+    <h2>💾 로컬 캐시 (<code>hq2.*</code>)</h2>
+    <div id="cacheInfo" class="kv-wrap"></div>
+    <div class="btns">
+      <button id="btnBackup" class="btn" type="button">⬇ JSON 백업</button>
+      <button id="btnRestore" class="btn" type="button">⬆ 복원</button>
+      <input id="restoreFile" type="file" accept="application/json,.json" hidden>
+      <button id="btnClear" class="btn danger" type="button">🗑 캐시 초기화</button>
+    </div>
+    <p class="muted small">키: <code>hq2.snapshot.v1</code> · <code>hq2.history.v1</code> · <code>hq2.settings.v1</code> · <code>hq2.updated.v1</code> — 다른 앱의 키(cpt.* 등)는 읽지도 쓰지도 않습니다. 캐시는 이 기기 브라우저에만 저장됩니다.</p>
+  </section>
+  <p class="muted small foot-note">읽기 전용 관제 · 승인/반려/매출 기록/스캔 등 쓰기 작업은 기존 관제 화면에서만. 이 페이지는 외부 API 를 호출하지 않고 자기 GitHub Pages 의 <code>data/*.json</code> 만 읽습니다.</p>
+</footer>
+
+<div id="toast" class="toast" hidden></div>
+<script src="./home.js"></script>
+</body>
+</html>
